@@ -2,6 +2,10 @@
 
 A responsive browser platform game built with Phaser 4, TypeScript, and Vite.
 
+## Play online
+
+**[Play Giulia Saves Kauai on GitHub Pages](https://ldenoue.github.io/2d-kauai/)**
+
 ## Play locally
 
 ```bash
@@ -27,4 +31,4 @@ The static production site is generated in `dist/` and can be deployed to any st
 - Mobile: on-screen controls
 - Restart after a run: R or the Play Again button
 
-Collect at least 70% of the litter to finish the trail. Litter gives 100 points, and touching each rooster or hen gives a one-time 50-point bonus. Falling coconuts cost a life.
+Collect at least 70% of the litter to finish the trail. Litter gives 100 points, touching each rooster or hen gives a one-time 50-point bonus, catching rain gives 25 points, and eating a cracked coconut gives 250 points. Falling coconuts cost a life.
