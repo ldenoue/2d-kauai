@@ -640,7 +640,7 @@ class GameScene extends Phaser.Scene {
       .text(
         GAME_WIDTH / 2,
         203,
-        'Run through the jungle, collect litter,\nhelp the island birds, and dodge falling coconuts!',
+        'Run through the jungle, collect litter,\nhelp the birds, catch rain, and dodge falling coconuts!',
         { ...this.hudStyle(24), align: 'center', lineSpacing: 8 },
       )
       .setOrigin(0.5);
@@ -847,8 +847,12 @@ class GameScene extends Phaser.Scene {
   ): void {
     const drop = dropObject as Phaser.Physics.Arcade.Sprite;
     if (!drop.active || drop.getData('splashing')) return;
+    const { x, y } = drop;
     drop.destroy();
-    if (!this.invulnerable) this.loseLife('Splash! Dodge the giant raindrops!');
+    this.score += 25;
+    this.updateHud();
+    this.sparkle(x, y);
+    this.popScore(x, y - 30, '+25 drink!');
   }
 
   private splashRaindrop(
