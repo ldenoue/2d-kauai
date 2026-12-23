@@ -6,6 +6,8 @@ A responsive browser platform game built with Phaser 4, TypeScript, and Vite.
 
 **[Play Giulia Saves Kauai on GitHub Pages](https://ldenoue.github.io/2d-kauai/)**
 
+![Giulia Saves Kauai gameplay demo](docs/2d-kauai-demo.gif)
+
 ## Play locally
 
 ```bash
