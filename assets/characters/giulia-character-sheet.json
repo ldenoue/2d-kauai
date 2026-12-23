@@ -1,0 +1,71 @@
+{
+  "image": "giulia-character-sheet.png",
+  "frameWidth": 362,
+  "frameHeight": 362,
+  "columns": 4,
+  "rows": 3,
+  "displayScale": 0.45,
+  "facing": "right",
+  "frames": {
+    "idle": 0,
+    "blink": 1,
+    "crouch": 2,
+    "jump-rise": 3,
+    "run-1": 4,
+    "run-2": 5,
+    "run-3": 6,
+    "run-4": 7,
+    "fall": 8,
+    "land": 9,
+    "collect": 10,
+    "celebrate": 11
+  },
+  "animations": {
+    "idle": {
+      "frames": [0, 0, 0, 1],
+      "frameRate": 2,
+      "repeat": -1
+    },
+    "run": {
+      "frames": [4, 5, 6, 7],
+      "frameRate": 10,
+      "repeat": -1
+    },
+    "crouch": {
+      "frames": [2],
+      "frameRate": 1,
+      "repeat": 0
+    },
+    "jump-rise": {
+      "frames": [3],
+      "frameRate": 1,
+      "repeat": 0
+    },
+    "fall": {
+      "frames": [8],
+      "frameRate": 1,
+      "repeat": 0
+    },
+    "land": {
+      "frames": [9],
+      "frameRate": 1,
+      "repeat": 0
+    },
+    "collect": {
+      "frames": [10],
+      "frameRate": 1,
+      "repeat": 0
+    },
+    "celebrate": {
+      "frames": [11],
+      "frameRate": 1,
+      "repeat": 0
+    }
+  },
+  "phaser": {
+    "load": "this.load.spritesheet('giulia', 'assets/characters/giulia-character-sheet.png', { frameWidth: 362, frameHeight: 362 });",
+    "leftMovement": "player.setFlipX(true)",
+    "rightMovement": "player.setFlipX(false)",
+    "note": "Keep the visual sprite at a fixed origin and use a smaller custom Arcade Physics body around Giulia's torso and legs."
+  }
+}

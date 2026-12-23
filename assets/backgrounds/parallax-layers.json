@@ -1,0 +1,43 @@
+{
+  "width": 1672,
+  "height": 941,
+  "worldWidth": 5016,
+  "renderMode": "camera-sized-tile-sprites",
+  "layers": [
+    {
+      "key": "sky",
+      "image": "parallax_sky.png",
+      "depth": -40,
+      "parallaxX": 0.08,
+      "opaque": true
+    },
+    {
+      "key": "mountains",
+      "image": "parallax_mountains.png",
+      "depth": -30,
+      "parallaxX": 0.22,
+      "opaque": false
+    },
+    {
+      "key": "forest",
+      "image": "parallax_forest.png",
+      "depth": -20,
+      "parallaxX": 0.5,
+      "opaque": false
+    },
+    {
+      "key": "near-foliage",
+      "image": "parallax_near_foliage.png",
+      "depth": 100,
+      "parallaxX": 1,
+      "opaque": false,
+      "note": "World-aligned so its transparent openings remain synchronized with gameplay holes."
+    }
+  ],
+  "phaserUpdate": "layer.tilePositionX = camera.scrollX * layer.parallaxX",
+  "notes": [
+    "Create each layer as a viewport-sized TileSprite with scroll factor 0, then update tilePositionX from the camera.",
+    "The source art is one 1672 px panel wide, so it repeats across the 5016 px world.",
+    "For a final non-repeating level, replace each source with a seamless tile or a unique 5016 px-wide layer."
+  ]
+}
