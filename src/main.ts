@@ -499,25 +499,33 @@ class GameScene extends Phaser.Scene {
   private createRainHazards(): void {
     this.raindrops = this.physics.add.group();
     this.time.addEvent({
-      delay: 1050,
+      delay: 2300,
       loop: true,
       callback: () => {
         if (!this.started || this.ended) return;
-        const camera = this.cameras.main;
-        const x = Phaser.Math.Clamp(
-          camera.scrollX + Phaser.Math.Between(70, GAME_WIDTH - 70),
-          40,
-          WORLD_WIDTH - 40,
-        );
-        const drop = this.physics.add
-          .sprite(x, -70, 'raindrops', 'rain-0')
-          .setScale(0.18)
-          .setDepth(18)
-          .setVelocity(Phaser.Math.Between(-45, 45), Phaser.Math.Between(330, 430));
-        const body = drop.body as Phaser.Physics.Arcade.Body;
-        body.setSize(210, 300, true).setGravityY(75);
-        drop.play('rain-fall');
-        this.raindrops.add(drop);
+        const clusterScreenX = Phaser.Math.Between(170, GAME_WIDTH - 170);
+        const dropCount = Phaser.Math.Between(3, 5);
+        let releaseDelay = 0;
+        for (let index = 0; index < dropCount; index += 1) {
+          releaseDelay += index === 0 ? 0 : Phaser.Math.Between(190, 330);
+          this.time.delayedCall(releaseDelay, () => {
+            if (!this.started || this.ended) return;
+            const x = Phaser.Math.Clamp(
+              this.cameras.main.scrollX + clusterScreenX + Phaser.Math.Between(-115, 115),
+              30,
+              WORLD_WIDTH - 30,
+            );
+            const drop = this.physics.add
+              .sprite(x, Phaser.Math.Between(55, 110), 'raindrops', 'rain-0')
+              .setScale(0.105)
+              .setDepth(18)
+              .setVelocity(Phaser.Math.Between(-18, 18), Phaser.Math.Between(85, 125));
+            const body = drop.body as Phaser.Physics.Arcade.Body;
+            body.setSize(185, 280, true).setGravityY(12);
+            drop.play('rain-fall');
+            this.raindrops.add(drop);
+          });
+        }
       },
     });
   }
