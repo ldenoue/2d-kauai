@@ -118,6 +118,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('palm-tree', 'assets/world/palm-tree.png');
     this.load.image('objects', 'assets/world/collectibles-animals-coconuts.png');
     this.load.image('raindrops', 'assets/world/giant_raindrops_sheet.png');
+    this.load.image('chicks', 'assets/world/chicks-sheet.png');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -227,6 +228,12 @@ class GameScene extends Phaser.Scene {
       const name = `rain-${index}`;
       if (!rainTexture.has(name)) rainTexture.add(name, 0, x, y, width, height);
     });
+
+    const chickTexture = this.textures.get('chicks');
+    rainFrames.forEach(([x, y, width, height], index) => {
+      const name = `chick-${index}`;
+      if (!chickTexture.has(name)) chickTexture.add(name, 0, x, y, width, height);
+    });
   }
 
   private createAnimations(): void {
@@ -284,6 +291,12 @@ class GameScene extends Phaser.Scene {
       frames: [6, 7].map((index) => ({ key: 'raindrops', frame: `rain-${index}` })),
       frameRate: 8,
       repeat: 0,
+    });
+    this.anims.create({
+      key: 'chick-walk',
+      frames: [4, 5, 6, 7].map((index) => ({ key: 'chicks', frame: `chick-${index}` })),
+      frameRate: 7,
+      repeat: -1,
     });
   }
 
@@ -458,6 +471,18 @@ class GameScene extends Phaser.Scene {
       body.setAllowGravity(false).setSize(185, 150, true);
       bird.setData({ minX, maxX, claimed: false });
       bird.play(kind === 'rooster' ? 'rooster-walk' : 'hen-walk');
+      if (kind === 'hen') {
+        const chicks = [0, 1, 2].map((chickIndex) => {
+          const chick = this.add
+            .sprite(x - 48 - chickIndex * 29, GROUND_Y - 14, 'chicks', 'chick-4')
+            .setScale(0.11 - chickIndex * 0.006)
+            .setDepth(15)
+            .setData('phase', chickIndex * 105)
+            .play('chick-walk');
+          return chick;
+        });
+        bird.setData('chicks', chicks);
+      }
       this.birds.add(bird);
     });
   }
@@ -737,12 +762,23 @@ class GameScene extends Phaser.Scene {
   private updateBirds(): void {
     this.birds?.getChildren().forEach((child) => {
       const bird = child as Phaser.Physics.Arcade.Sprite;
+      if (bird.getData('claimed')) return;
       const body = bird.body as Phaser.Physics.Arcade.Body;
       const minX = bird.getData('minX') as number;
       const maxX = bird.getData('maxX') as number;
       if (bird.x <= minX && body.velocity.x < 0) body.setVelocityX(34);
       if (bird.x >= maxX && body.velocity.x > 0) body.setVelocityX(-34);
-      bird.setFlipX(body.velocity.x < 0);
+      const direction = body.velocity.x < 0 ? -1 : 1;
+      bird.setFlipX(direction < 0);
+
+      const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
+      chicks.forEach((chick, index) => {
+        if (!chick.active) return;
+        const trailingX = bird.x - direction * (48 + index * 29);
+        chick.x = Phaser.Math.Linear(chick.x, trailingX, 0.12);
+        chick.y = GROUND_Y - 14 + Math.sin((this.time.now + chick.getData('phase')) / 145) * 1.5;
+        chick.setFlipX(direction < 0);
+      });
     });
   }
 
@@ -811,9 +847,21 @@ class GameScene extends Phaser.Scene {
     bird.setData('claimed', true);
     this.score += 50;
     this.updateHud();
-    this.popScore(bird.x, bird.y - 45, '+50 bird friend!');
+    const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
+    this.popScore(bird.x, bird.y - 45, chicks.length > 0 ? '+50 bird family!' : '+50 bird friend!');
     this.sparkle(bird.x, bird.y - 15);
     bird.stop().setVelocity(0, 0).disableBody(false, false);
+    chicks.forEach((chick, index) => {
+      chick.stop();
+      this.tweens.add({
+        targets: chick,
+        y: chick.y - 24 - index * 4,
+        alpha: 0,
+        duration: 300 + index * 45,
+        ease: 'Cubic.out',
+        onComplete: () => chick.destroy(),
+      });
+    });
     this.tweens.add({
       targets: bird,
       y: bird.y - 34,
