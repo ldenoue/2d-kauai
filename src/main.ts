@@ -7,10 +7,10 @@ const WORLD_WIDTH = 5016;
 const GROUND_Y = 462;
 const SOLID_SEGMENTS: Array<[number, number]> = [
   [0, 390],
-  [550, 1350],
-  [1510, 2310],
-  [2470, 3270],
-  [3430, 4230],
+  [550, 1280],
+  [1720, 2290],
+  [2490, 3260],
+  [3440, 4230],
   [4390, WORLD_WIDTH],
 ];
 
@@ -360,9 +360,13 @@ class GameScene extends Phaser.Scene {
     this.platforms = this.physics.add.staticGroup();
     this.obstacles = this.physics.add.staticGroup();
 
+    // The widest hole uses a volcanic rock as a deliberate stepping stone.
+    // Its two shorter jumps are safer than attempting the entire 440 px gap.
+    this.add.image(1500, GROUND_Y - 41, 'props', 5).setScale(0.4).setDepth(9);
+    this.addStaticCollider(1500, GROUND_Y - 41, 108, 76);
+
     const platformSpecs: Array<[number, number, -1 | 1]> = [
       [760, 320, 1],
-      [1720, 300, -1],
       [2600, 320, 1],
       [3050, 285, 1],
       [3650, 320, -1],
@@ -395,7 +399,7 @@ class GameScene extends Phaser.Scene {
     });
 
     // Keep the full root width inside solid terrain, not merely the tree centre.
-    [650, 2000, 2690, 3950].forEach((x) => this.createPalm(x));
+    [650, 2100, 2690, 3950].forEach((x) => this.createPalm(x));
 
     [940, 1930, 3020, 4140].forEach((x, index) => {
       this.add.image(x, GROUND_Y - 32, 'props', index % 2 === 0 ? 6 : 7).setScale(0.34).setDepth(7);
@@ -442,7 +446,7 @@ class GameScene extends Phaser.Scene {
     this.collectibles = this.physics.add.group({ allowGravity: false, immovable: true });
     const specs: Array<[number, number, string]> = [
       [330, 395, 'bottle'], [760, 285, 'paper-crumpled'], [1040, 395, 'paper-folded'],
-      [1720, 230, 'bottle-tilted'], [1800, 395, 'paper-crumpled'], [2600, 250, 'bottle'],
+      [1500, 340, 'bottle-tilted'], [1800, 395, 'paper-crumpled'], [2600, 250, 'bottle'],
       [2260, 395, 'paper-folded'], [3050, 215, 'bottle-tilted'], [2740, 395, 'paper-crumpled'],
       [3650, 250, 'paper-folded'], [4100, 395, 'bottle'], [4620, 220, 'paper-crumpled'],
       [4720, 350, 'bottle-tilted'],
@@ -470,7 +474,7 @@ class GameScene extends Phaser.Scene {
     this.birds = this.physics.add.group({ allowGravity: false });
     const specs: Array<[number, 'rooster' | 'hen', number, number]> = [
       [1080, 'rooster', 1000, 1180],
-      [1900, 'hen', 1820, 1980],
+      [1930, 'hen', 1860, 2020],
       [2900, 'rooster', 2820, 2980],
       [4500, 'hen', 4420, 4560],
     ];
@@ -518,7 +522,7 @@ class GameScene extends Phaser.Scene {
 
   private createCoconutHazards(): void {
     this.coconuts = this.physics.add.group();
-    const palmXs = [650, 2000, 2690, 3950];
+    const palmXs = [650, 2100, 2690, 3950];
     palmXs.forEach((x, index) => {
       this.time.addEvent({
         delay: 2500 + index * 420,
