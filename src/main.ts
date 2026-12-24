@@ -78,6 +78,7 @@ class GameScene extends Phaser.Scene {
   private raindrops!: Phaser.Physics.Arcade.Group;
   private waterHazards!: Phaser.Physics.Arcade.StaticGroup;
   private palmCrowns = new Map<number, Phaser.GameObjects.Image>();
+  private chickAmbience?: Phaser.Sound.BaseSound;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'left' | 'right' | 'up', Phaser.Input.Keyboard.Key>;
   private jumpKey!: Phaser.Input.Keyboard.Key;
@@ -128,6 +129,7 @@ class GameScene extends Phaser.Scene {
     this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.audio('land-sound', 'assets/audio/land.mp3');
+    this.load.audio('chick-ambience', 'assets/audio/chick.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -144,6 +146,8 @@ class GameScene extends Phaser.Scene {
     this.createPlayer();
     this.createCollectibles();
     this.createBirds();
+    this.chickAmbience = this.sound.add('chick-ambience', { loop: true, volume: 0.2 });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.chickAmbience?.destroy());
     this.createCoconutHazards();
     this.createRainHazards();
     this.createGoal();
@@ -198,6 +202,7 @@ class GameScene extends Phaser.Scene {
   update(time: number): void {
     this.updateParallax();
     this.updateBirds();
+    this.updateChickAmbience();
     this.updateCoconuts();
     this.updateRaindrops();
     this.updateProgress();
@@ -963,6 +968,21 @@ class GameScene extends Phaser.Scene {
     hen.setData('chicks', chicks);
     egg.destroy();
     this.sparkle(chick.x, chick.y - 8);
+  }
+
+  private updateChickAmbience(): void {
+    if (!this.chickAmbience) return;
+    const left = this.cameras.main.scrollX - 35;
+    const right = this.cameras.main.scrollX + GAME_WIDTH + 35;
+    const visibleFamily = this.birds?.getChildren().some((child) => {
+      const bird = child as Phaser.Physics.Arcade.Sprite;
+      if (!bird.active || bird.getData('claimed')) return false;
+      const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
+      return chicks.some((chick) => chick.active && chick.x >= left && chick.x <= right);
+    });
+    const shouldPlay = this.started && !this.ended && Boolean(visibleFamily);
+    if (shouldPlay && !this.chickAmbience.isPlaying) this.chickAmbience.play();
+    if (!shouldPlay && this.chickAmbience.isPlaying) this.chickAmbience.stop();
   }
 
   private updateCoconuts(): void {
