@@ -121,6 +121,8 @@ class GameScene extends Phaser.Scene {
     this.load.image('ground-middle', 'assets/world/ground-middle.png');
     this.load.image('ground-right', 'assets/world/ground-right.png');
     this.load.image('palm-tree', 'assets/world/palm-tree.png');
+    this.load.image('palm-tree-base', 'assets/world/palm-tree-base.png');
+    this.load.image('palm-tree-crown', 'assets/world/palm-tree-crown.png');
     this.load.image('objects', 'assets/world/collectibles-animals-coconuts.png');
     this.load.image('raindrops', 'assets/world/giant_raindrops_sheet.png');
     this.load.image('chicks', 'assets/world/chicks-sheet.png');
