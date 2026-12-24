@@ -119,6 +119,8 @@ class GameScene extends Phaser.Scene {
     this.load.image('objects', 'assets/world/collectibles-animals-coconuts.png');
     this.load.image('raindrops', 'assets/world/giant_raindrops_sheet.png');
     this.load.image('chicks', 'assets/world/chicks-sheet.png');
+    this.load.image('hatching-egg', 'assets/world/hatching-egg-sheet.png');
+    this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -234,6 +236,12 @@ class GameScene extends Phaser.Scene {
       const name = `chick-${index}`;
       if (!chickTexture.has(name)) chickTexture.add(name, 0, x, y, width, height);
     });
+
+    const eggTexture = this.textures.get('hatching-egg');
+    rainFrames.forEach(([x, y, width, height], index) => {
+      const name = `egg-${index}`;
+      if (!eggTexture.has(name)) eggTexture.add(name, 0, x, y, width, height);
+    });
   }
 
   private createAnimations(): void {
@@ -297,6 +305,15 @@ class GameScene extends Phaser.Scene {
       frames: [4, 5, 6, 7].map((index) => ({ key: 'chicks', frame: `chick-${index}` })),
       frameRate: 7,
       repeat: -1,
+    });
+    this.anims.create({
+      key: 'egg-hatch',
+      frames: [0, 1, 0, 1, 2, 3, 4, 5, 6, 7].map((index) => ({
+        key: 'hatching-egg',
+        frame: `egg-${index}`,
+      })),
+      frameRate: 2.4,
+      repeat: 0,
     });
   }
 
@@ -469,22 +486,34 @@ class GameScene extends Phaser.Scene {
         .setVelocityX(34);
       const body = bird.body as Phaser.Physics.Arcade.Body;
       body.setAllowGravity(false).setSize(185, 150, true);
-      bird.setData({ minX, maxX, claimed: false });
+      bird.setData({
+        minX,
+        maxX,
+        kind,
+        claimed: false,
+        direction: 1,
+        called: false,
+        eggLaid: false,
+        eggs: [],
+      });
       bird.play(kind === 'rooster' ? 'rooster-walk' : 'hen-walk');
       if (kind === 'hen') {
-        const chicks = [0, 1, 2].map((chickIndex) => {
-          const chick = this.add
-            .sprite(x - 48 - chickIndex * 29, GROUND_Y - 14, 'chicks', 'chick-4')
-            .setScale(0.11 - chickIndex * 0.006)
-            .setDepth(15)
-            .setData('phase', chickIndex * 105)
-            .play('chick-walk');
-          return chick;
-        });
+        const chicks = [0, 1, 2].map((chickIndex) =>
+          this.createChick(x - 48 - chickIndex * 29, chickIndex),
+        );
         bird.setData('chicks', chicks);
       }
       this.birds.add(bird);
     });
+  }
+
+  private createChick(x: number, index: number): Phaser.GameObjects.Sprite {
+    return this.add
+      .sprite(x, GROUND_Y - 14, 'chicks', 'chick-4')
+      .setScale(0.11 - Math.min(index, 2) * 0.006)
+      .setDepth(15)
+      .setData('phase', index * 105)
+      .play('chick-walk');
   }
 
   private createCoconutHazards(): void {
@@ -768,8 +797,25 @@ class GameScene extends Phaser.Scene {
       const maxX = bird.getData('maxX') as number;
       if (bird.x <= minX && body.velocity.x < 0) body.setVelocityX(34);
       if (bird.x >= maxX && body.velocity.x > 0) body.setVelocityX(-34);
-      const direction = body.velocity.x < 0 ? -1 : 1;
+      const direction = body.velocity.x < 0
+        ? -1
+        : body.velocity.x > 0
+          ? 1
+          : (bird.getData('direction') as number);
+      bird.setData('direction', direction);
       bird.setFlipX(direction < 0);
+
+      const inView = bird.x >= this.cameras.main.scrollX - 20
+        && bird.x <= this.cameras.main.scrollX + GAME_WIDTH + 20;
+      const kind = bird.getData('kind') as 'rooster' | 'hen';
+      if (this.started && inView && kind === 'rooster' && !bird.getData('called')) {
+        bird.setData('called', true);
+        this.sound.play('rooster-call', { volume: 0.42 });
+      }
+      if (this.started && inView && kind === 'hen' && !bird.getData('eggLaid')) {
+        bird.setData('eggLaid', true);
+        this.time.delayedCall(Phaser.Math.Between(500, 900), () => this.layEgg(bird));
+      }
 
       const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
       chicks.forEach((chick, index) => {
@@ -780,6 +826,50 @@ class GameScene extends Phaser.Scene {
         chick.setFlipX(direction < 0);
       });
     });
+  }
+
+  private layEgg(hen: Phaser.Physics.Arcade.Sprite): void {
+    if (!hen.active || hen.getData('claimed')) return;
+    const direction = hen.getData('direction') as number;
+    const body = hen.body as Phaser.Physics.Arcade.Body;
+    body.setVelocityX(0);
+    hen.stop().setTexture('objects', 'hen-idle');
+
+    this.time.delayedCall(420, () => {
+      if (!hen.active || hen.getData('claimed')) return;
+      const egg = this.add
+        .sprite(hen.x - direction * 38, GROUND_Y - 16, 'hatching-egg', 'egg-0')
+        .setScale(0.12)
+        .setDepth(14)
+        .setFlipX(direction < 0)
+        .play('egg-hatch');
+      const eggs = (hen.getData('eggs') as Phaser.GameObjects.Sprite[]) ?? [];
+      eggs.push(egg);
+      hen.setData('eggs', eggs);
+      egg.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.hatchEgg(hen, egg));
+
+      body.setVelocityX(direction * 34);
+      hen.play('hen-walk');
+    });
+  }
+
+  private hatchEgg(hen: Phaser.Physics.Arcade.Sprite, egg: Phaser.GameObjects.Sprite): void {
+    if (!egg.active) return;
+    const eggs = ((hen.getData('eggs') as Phaser.GameObjects.Sprite[] | undefined) ?? [])
+      .filter((candidate) => candidate !== egg);
+    hen.setData('eggs', eggs);
+    if (!hen.active || hen.getData('claimed')) {
+      egg.destroy();
+      return;
+    }
+
+    const chicks = (hen.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
+    const chick = this.createChick(egg.x, chicks.length);
+    chick.setFlipX((hen.getData('direction') as number) < 0);
+    chicks.push(chick);
+    hen.setData('chicks', chicks);
+    egg.destroy();
+    this.sparkle(chick.x, chick.y - 8);
   }
 
   private updateCoconuts(): void {
@@ -848,9 +938,13 @@ class GameScene extends Phaser.Scene {
     this.score += 50;
     this.updateHud();
     const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
+    const eggs = (bird.getData('eggs') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
     this.popScore(bird.x, bird.y - 45, chicks.length > 0 ? '+50 bird family!' : '+50 bird friend!');
     this.sparkle(bird.x, bird.y - 15);
     bird.stop().setVelocity(0, 0).disableBody(false, false);
+    eggs.forEach((egg) => {
+      if (egg.active) egg.destroy();
+    });
     chicks.forEach((chick, index) => {
       chick.stop();
       this.tweens.add({
