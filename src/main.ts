@@ -121,6 +121,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('chicks', 'assets/world/chicks-sheet.png');
     this.load.image('hatching-egg', 'assets/world/hatching-egg-sheet.png');
     this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
+    this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -764,6 +765,7 @@ class GameScene extends Phaser.Scene {
 
     if (this.jumpBufferedUntil > time && this.canCoyoteJumpUntil > time) {
       this.player.setVelocityY(-760);
+      this.sound.play('jump-sound', { volume: 0.34 });
       this.jumpBufferedUntil = 0;
       this.canCoyoteJumpUntil = 0;
     }
