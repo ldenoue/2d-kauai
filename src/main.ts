@@ -132,6 +132,7 @@ class GameScene extends Phaser.Scene {
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.audio('land-sound', 'assets/audio/land.mp3');
     this.load.audio('chick-ambience', 'assets/audio/chick.mp3');
+    this.load.audio('litter-collect', 'assets/audio/cricket.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -1050,6 +1051,7 @@ class GameScene extends Phaser.Scene {
     const x = item.x;
     const y = item.y;
     item.disableBody(true, true);
+    this.sound.play('litter-collect', { volume: 0.42 });
     this.score += 100;
     this.litterCollected += 1;
     this.updateHud();
