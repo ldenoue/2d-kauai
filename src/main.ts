@@ -97,6 +97,8 @@ class GameScene extends Phaser.Scene {
   private invulnerable = false;
   private canCoyoteJumpUntil = 0;
   private jumpBufferedUntil = 0;
+  private jumpInProgress = false;
+  private wasPlayerAirborne = false;
   private startOverlay!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -122,6 +124,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('hatching-egg', 'assets/world/hatching-egg-sheet.png');
     this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
+    this.load.audio('land-sound', 'assets/audio/land.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -177,6 +180,8 @@ class GameScene extends Phaser.Scene {
     this.invulnerable = false;
     this.canCoyoteJumpUntil = 0;
     this.jumpBufferedUntil = 0;
+    this.jumpInProgress = false;
+    this.wasPlayerAirborne = false;
     this.parallax = [];
     touch.left = false;
     touch.right = false;
@@ -743,6 +748,13 @@ class GameScene extends Phaser.Scene {
     const right = this.cursors.right.isDown || this.wasd.right.isDown || touch.right;
     const grounded = body.blocked.down || body.touching.down;
 
+    if (!grounded && this.jumpInProgress) this.wasPlayerAirborne = true;
+    if (grounded && this.jumpInProgress && this.wasPlayerAirborne) {
+      this.sound.play('land-sound', { volume: 0.38 });
+      this.jumpInProgress = false;
+      this.wasPlayerAirborne = false;
+    }
+
     if (grounded) this.canCoyoteJumpUntil = time + 115;
 
     if (
@@ -766,6 +778,7 @@ class GameScene extends Phaser.Scene {
     if (this.jumpBufferedUntil > time && this.canCoyoteJumpUntil > time) {
       this.player.setVelocityY(-760);
       this.sound.play('jump-sound', { volume: 0.34 });
+      this.jumpInProgress = true;
       this.jumpBufferedUntil = 0;
       this.canCoyoteJumpUntil = 0;
     }
@@ -1057,6 +1070,8 @@ class GameScene extends Phaser.Scene {
 
   private loseLife(message: string): void {
     if (this.invulnerable || this.ended) return;
+    this.jumpInProgress = false;
+    this.wasPlayerAirborne = false;
     this.lives -= 1;
     this.updateHud();
     if (this.lives <= 0) {
