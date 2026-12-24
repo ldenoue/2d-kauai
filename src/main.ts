@@ -77,6 +77,7 @@ class GameScene extends Phaser.Scene {
   private coconuts!: Phaser.Physics.Arcade.Group;
   private raindrops!: Phaser.Physics.Arcade.Group;
   private waterHazards!: Phaser.Physics.Arcade.StaticGroup;
+  private flyingBirds!: Phaser.GameObjects.Group;
   private palmCrowns = new Map<number, Phaser.GameObjects.Image>();
   private chickAmbience?: Phaser.Sound.BaseSound;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -128,6 +129,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('chicks', 'assets/world/chicks-sheet.png');
     this.load.image('hatching-egg', 'assets/world/hatching-egg-sheet.png');
     this.load.image('water-fill', 'assets/world/water-fill.png');
+    this.load.image('flying-i-iwi', 'assets/world/flying-i-iwi.png');
     this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.audio('land-sound', 'assets/audio/land.mp3');
@@ -149,6 +151,7 @@ class GameScene extends Phaser.Scene {
     this.createPlayer();
     this.createCollectibles();
     this.createBirds();
+    this.createFlyingBirds();
     this.chickAmbience = this.sound.add('chick-ambience', { loop: true, volume: 0.2 });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.chickAmbience?.destroy());
     this.createCoconutHazards();
@@ -262,6 +265,12 @@ class GameScene extends Phaser.Scene {
       const name = `egg-${index}`;
       if (!eggTexture.has(name)) eggTexture.add(name, 0, x, y, width, height);
     });
+
+    const iiwiTexture = this.textures.get('flying-i-iwi');
+    rainFrames.forEach(([x, y, width, height], index) => {
+      const name = `iiwi-${index}`;
+      if (!iiwiTexture.has(name)) iiwiTexture.add(name, 0, x, y, width, height);
+    });
   }
 
   private createAnimations(): void {
@@ -334,6 +343,15 @@ class GameScene extends Phaser.Scene {
       })),
       frameRate: 2.4,
       repeat: 0,
+    });
+    this.anims.create({
+      key: 'iiwi-fly',
+      frames: [0, 1, 2, 3, 4, 5, 6, 7].map((index) => ({
+        key: 'flying-i-iwi',
+        frame: `iiwi-${index}`,
+      })),
+      frameRate: 10,
+      repeat: -1,
     });
   }
 
@@ -586,6 +604,69 @@ class GameScene extends Phaser.Scene {
         bird.setData('chicks', chicks);
       }
       this.birds.add(bird);
+    });
+  }
+
+  private createFlyingBirds(): void {
+    this.flyingBirds = this.add.group();
+    const scheduleFlyover = (): void => {
+      this.time.delayedCall(Phaser.Math.Between(4800, 9000), () => {
+        if (this.started && !this.ended) {
+          const direction = Phaser.Math.Between(0, 1) === 0 ? -1 : 1;
+          const birdCount = Phaser.Math.Between(1, 2);
+          const baseY = Phaser.Math.Between(95, 245);
+          for (let index = 0; index < birdCount; index += 1) {
+            this.time.delayedCall(index * Phaser.Math.Between(240, 380), () => {
+              if (this.started && !this.ended) this.spawnFlyingIiwi(direction, baseY + index * 24);
+            });
+          }
+        }
+        scheduleFlyover();
+      });
+    };
+    scheduleFlyover();
+  }
+
+  private spawnFlyingIiwi(direction: -1 | 1, startY: number): void {
+    const viewLeft = this.cameras.main.scrollX;
+    const startX = direction > 0 ? viewLeft - 100 : viewLeft + GAME_WIDTH + 100;
+    const endX = direction > 0 ? viewLeft + GAME_WIDTH + 100 : viewLeft - 100;
+    const endY = Phaser.Math.Clamp(startY + Phaser.Math.Between(-75, 75), 75, 295);
+    const curve = new Phaser.Curves.CubicBezier(
+      new Phaser.Math.Vector2(startX, startY),
+      new Phaser.Math.Vector2(
+        Phaser.Math.Linear(startX, endX, 0.32),
+        Phaser.Math.Clamp(startY + Phaser.Math.Between(-105, 75), 65, 305),
+      ),
+      new Phaser.Math.Vector2(
+        Phaser.Math.Linear(startX, endX, 0.68),
+        Phaser.Math.Clamp(endY + Phaser.Math.Between(-75, 105), 65, 305),
+      ),
+      new Phaser.Math.Vector2(endX, endY),
+    );
+    const bird = this.add
+      .sprite(startX, startY, 'flying-i-iwi', 'iiwi-0')
+      .setScale(0.16)
+      .setDepth(4)
+      .setFlipX(direction < 0)
+      .play('iiwi-fly');
+    this.flyingBirds.add(bird);
+
+    const progress = { t: 0 };
+    const point = new Phaser.Math.Vector2();
+    this.tweens.add({
+      targets: progress,
+      t: 1,
+      duration: Phaser.Math.Between(6800, 9200),
+      ease: 'Sine.inOut',
+      onUpdate: () => {
+        if (!bird.active) return;
+        curve.getPoint(progress.t, point);
+        const tangent = curve.getTangent(progress.t);
+        const slope = Math.atan2(tangent.y, Math.abs(tangent.x));
+        bird.setPosition(point.x, point.y).setRotation(Phaser.Math.Clamp(slope * 0.45, -0.18, 0.18));
+      },
+      onComplete: () => bird.destroy(),
     });
   }
 
