@@ -76,6 +76,8 @@ class GameScene extends Phaser.Scene {
   private birds!: Phaser.Physics.Arcade.Group;
   private coconuts!: Phaser.Physics.Arcade.Group;
   private raindrops!: Phaser.Physics.Arcade.Group;
+  private waterHazards!: Phaser.Physics.Arcade.StaticGroup;
+  private palmCrowns = new Map<number, Phaser.GameObjects.Image>();
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'left' | 'right' | 'up', Phaser.Input.Keyboard.Key>;
   private jumpKey!: Phaser.Input.Keyboard.Key;
@@ -122,6 +124,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('raindrops', 'assets/world/giant_raindrops_sheet.png');
     this.load.image('chicks', 'assets/world/chicks-sheet.png');
     this.load.image('hatching-egg', 'assets/world/hatching-egg-sheet.png');
+    this.load.image('water-fill', 'assets/world/water-fill.png');
     this.load.audio('rooster-call', 'assets/audio/rooster.mp3');
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.audio('land-sound', 'assets/audio/land.mp3');
@@ -137,6 +140,7 @@ class GameScene extends Phaser.Scene {
     this.createAnimations();
     this.createParallax();
     this.createWorld();
+    this.createWaterHazards();
     this.createPlayer();
     this.createCollectibles();
     this.createBirds();
@@ -160,6 +164,7 @@ class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.birds, this.touchBird, undefined, this);
     this.physics.add.overlap(this.player, this.coconuts, this.hitByCoconut, undefined, this);
     this.physics.add.overlap(this.player, this.raindrops, this.hitByRaindrop, undefined, this);
+    this.physics.add.overlap(this.player, this.waterHazards, this.hitWater, undefined, this);
     this.physics.add.collider(this.coconuts, this.ground, this.crackCoconut, undefined, this);
     this.physics.add.collider(this.coconuts, this.obstacles, this.crackCoconut, undefined, this);
     this.physics.add.collider(this.raindrops, this.ground, this.splashRaindrop, undefined, this);
@@ -183,6 +188,7 @@ class GameScene extends Phaser.Scene {
     this.jumpInProgress = false;
     this.wasPlayerAirborne = false;
     this.parallax = [];
+    this.palmCrowns = new Map();
     touch.left = false;
     touch.right = false;
     touch.jump = false;
@@ -435,7 +441,50 @@ class GameScene extends Phaser.Scene {
   }
 
   private createPalm(x: number): void {
-    this.add.image(x, GROUND_Y + 3, 'palm-tree').setOrigin(0.5, 1).setScale(0.205).setDepth(7);
+    const scale = 0.205;
+    const crownJoinY = GROUND_Y + 3 - 765 * scale;
+    this.add
+      .image(x, crownJoinY, 'palm-tree-base')
+      .setOrigin(0.5, 0)
+      .setScale(scale)
+      .setDepth(7);
+    const crown = this.add
+      .image(x, crownJoinY, 'palm-tree-crown')
+      .setOrigin(0.5, 1)
+      .setScale(scale)
+      .setDepth(7);
+    this.palmCrowns.set(x, crown);
+  }
+
+  private createWaterHazards(): void {
+    this.waterHazards = this.physics.add.staticGroup();
+    const waterGaps: Array<[number, number]> = [
+      [390, 550],
+      [3260, 3440],
+    ];
+    const textureSize = 1254;
+    const sourceSurfaceY = 190;
+
+    waterGaps.forEach(([start, end], index) => {
+      const width = end - start;
+      const scale = width / textureSize;
+      const water = this.add
+        .image(start, GROUND_Y - sourceSurfaceY * scale, 'water-fill')
+        .setOrigin(0, 0)
+        .setScale(scale)
+        .setDepth(2);
+      this.tweens.add({
+        targets: water,
+        y: water.y + 2,
+        duration: 900 + index * 170,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
+
+      const hazard = this.add.rectangle((start + end) / 2, GROUND_Y + 55, width - 8, 100, 0x000000, 0);
+      this.waterHazards.add(hazard);
+    });
   }
 
   private createPlayer(): void {
@@ -540,24 +589,49 @@ class GameScene extends Phaser.Scene {
             return !coconut.getData('cracked') && Math.abs(coconut.x - x) < 30;
           });
           if (alreadyFalling) return;
-          const spawnX = x + Phaser.Math.Between(-42, 42);
-          const throwDirection = Phaser.Math.Between(0, 1) === 0 ? -1 : 1;
-          const horizontalVelocity = throwDirection * Phaser.Math.Between(190, 320);
-          const verticalVelocity = Phaser.Math.Between(-760, -540);
-          const coconut = this.physics.add
-            .sprite(spawnX, Phaser.Math.Between(215, 245), 'objects', 'coconut-drop')
-            .setScale(0.19)
-            .setDepth(17)
-            .setAngularVelocity(Phaser.Math.Between(-220, 220));
-          const body = coconut.body as Phaser.Physics.Arcade.Body;
-          body.setCircle(92, 70, 70).setGravityY(250);
-          coconut.play('coconut-fall');
-          this.coconuts.add(coconut);
-          // Apply the impulse after group insertion so its horizontal component is never reset.
-          coconut.setVelocity(horizontalVelocity, verticalVelocity);
+          this.warnAndThrowCoconut(x);
         },
       });
     });
+  }
+
+  private warnAndThrowCoconut(x: number): void {
+    const crown = this.palmCrowns.get(x);
+    if (!crown || crown.getData('warning')) return;
+    crown.setData('warning', true);
+    this.tweens.add({
+      targets: crown,
+      angle: { from: -2.2, to: 2.2 },
+      x: x + 3,
+      duration: 95,
+      yoyo: true,
+      repeat: 2,
+      ease: 'Sine.inOut',
+      onComplete: () => {
+        crown.setPosition(x, crown.y).setAngle(0).setData('warning', false);
+        if (this.started && !this.ended && Math.abs(this.player.x - x) <= 600) {
+          this.throwCoconut(x);
+        }
+      },
+    });
+  }
+
+  private throwCoconut(x: number): void {
+    const spawnX = x + Phaser.Math.Between(-42, 42);
+    const throwDirection = Phaser.Math.Between(0, 1) === 0 ? -1 : 1;
+    const horizontalVelocity = throwDirection * Phaser.Math.Between(190, 320);
+    const verticalVelocity = Phaser.Math.Between(-760, -540);
+    const coconut = this.physics.add
+      .sprite(spawnX, Phaser.Math.Between(215, 245), 'objects', 'coconut-drop')
+      .setScale(0.19)
+      .setDepth(17)
+      .setAngularVelocity(Phaser.Math.Between(-220, 220));
+    const body = coconut.body as Phaser.Physics.Arcade.Body;
+    body.setCircle(92, 70, 70).setGravityY(250);
+    coconut.play('coconut-fall');
+    this.coconuts.add(coconut);
+    // Apply the impulse after group insertion so its horizontal component is never reset.
+    coconut.setVelocity(horizontalVelocity, verticalVelocity);
   }
 
   private createRainHazards(): void {
@@ -1014,6 +1088,10 @@ class GameScene extends Phaser.Scene {
     this.updateHud();
     this.sparkle(x, y);
     this.popScore(x, y - 30, '+25 drink!');
+  }
+
+  private hitWater(): void {
+    this.loseLife('Splash! Avoid the deep water!');
   }
 
   private splashRaindrop(
