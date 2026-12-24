@@ -359,15 +359,28 @@ class GameScene extends Phaser.Scene {
   private createWorld(): void {
     const groundScale = 0.55;
     const leftWidth = 296 * groundScale;
-    const middleWidth = 308 * groundScale;
     const rightWidth = 303 * groundScale;
+    const groundHeight = 362 * groundScale;
+    const seamOverlap = 2;
     SOLID_SEGMENTS.forEach(([start, end]) => {
+      const middleStart = start + leftWidth;
+      const middleSpan = end - start - leftWidth - rightWidth;
+      const middle = this.add
+        .tileSprite(
+          middleStart - seamOverlap,
+          GROUND_Y - 61,
+          middleSpan + seamOverlap * 2,
+          groundHeight,
+          'ground-middle',
+        )
+        .setOrigin(0, 0)
+        .setDepth(0.9);
+      middle.tileScaleX = groundScale;
+      middle.tileScaleY = groundScale;
+
+      // The two caps render over the tiled strip by two pixels, hiding both
+      // fractional-scale cracks and any clipped repeat edge.
       this.add.image(start, GROUND_Y - 61, 'ground-left').setOrigin(0, 0).setScale(groundScale).setDepth(1);
-      let cursor = start + leftWidth;
-      while (cursor + rightWidth < end) {
-        this.add.image(cursor, GROUND_Y - 61, 'ground-middle').setOrigin(0, 0).setScale(groundScale).setDepth(1);
-        cursor += middleWidth;
-      }
       this.add.image(end - rightWidth, GROUND_Y - 61, 'ground-right').setOrigin(0, 0).setScale(groundScale).setDepth(1);
     });
 
@@ -474,12 +487,14 @@ class GameScene extends Phaser.Scene {
 
     waterGaps.forEach(([start, end], index) => {
       const width = end - start;
-      const scale = width / textureSize;
+      const bankOverlap = 12;
+      const visualWidth = width + bankOverlap * 2;
+      const scale = visualWidth / textureSize;
       const water = this.add
-        .image(start, GROUND_Y - sourceSurfaceY * scale, 'water-fill')
+        .image(start - bankOverlap, GROUND_Y - sourceSurfaceY * scale, 'water-fill')
         .setOrigin(0, 0)
         .setScale(scale)
-        .setDepth(2);
+        .setDepth(0.5);
       this.tweens.add({
         targets: water,
         y: water.y + 2,
