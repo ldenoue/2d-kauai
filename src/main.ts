@@ -77,7 +77,7 @@ class GameScene extends Phaser.Scene {
   private coconuts!: Phaser.Physics.Arcade.Group;
   private raindrops!: Phaser.Physics.Arcade.Group;
   private waterHazards!: Phaser.Physics.Arcade.StaticGroup;
-  private flyingBirds!: Phaser.GameObjects.Group;
+  private flyingBirds!: Phaser.Physics.Arcade.Group;
   private palmCrowns = new Map<number, Phaser.GameObjects.Image>();
   private chickAmbience?: Phaser.Sound.BaseSound;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -134,7 +134,7 @@ class GameScene extends Phaser.Scene {
     this.load.audio('jump-sound', 'assets/audio/jump.mp3');
     this.load.audio('land-sound', 'assets/audio/land.mp3');
     this.load.audio('chick-ambience', 'assets/audio/chick.mp3');
-    this.load.audio('litter-collect', 'assets/audio/cricket.mp3');
+    this.load.audio('bird-collect', 'assets/audio/cricket.mp3');
     this.load.image('sky', 'assets/parallax/parallax_sky.png');
     this.load.image('mountains', 'assets/parallax/parallax_mountains.png');
     this.load.image('forest', 'assets/parallax/parallax_forest.png');
@@ -172,6 +172,7 @@ class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.obstacles);
     this.physics.add.overlap(this.player, this.collectibles, this.collectLitter, undefined, this);
     this.physics.add.overlap(this.player, this.birds, this.touchBird, undefined, this);
+    this.physics.add.overlap(this.player, this.flyingBirds, this.touchFlyingBird, undefined, this);
     this.physics.add.overlap(this.player, this.coconuts, this.hitByCoconut, undefined, this);
     this.physics.add.overlap(this.player, this.raindrops, this.hitByRaindrop, undefined, this);
     this.physics.add.overlap(this.player, this.waterHazards, this.hitWater, undefined, this);
@@ -608,7 +609,7 @@ class GameScene extends Phaser.Scene {
   }
 
   private createFlyingBirds(): void {
-    this.flyingBirds = this.add.group();
+    this.flyingBirds = this.physics.add.group({ allowGravity: false });
     const scheduleFlyover = (): void => {
       this.time.delayedCall(Phaser.Math.Between(4800, 9000), () => {
         if (this.started && !this.ended) {
@@ -644,17 +645,19 @@ class GameScene extends Phaser.Scene {
       ),
       new Phaser.Math.Vector2(endX, endY),
     );
-    const bird = this.add
+    const bird = this.physics.add
       .sprite(startX, startY, 'flying-i-iwi', 'iiwi-0')
       .setScale(0.16)
       .setDepth(4)
       .setFlipX(direction < 0)
       .play('iiwi-fly');
+    (bird.body as Phaser.Physics.Arcade.Body).setAllowGravity(false).setSize(250, 180, true);
+    bird.setData('claimed', false);
     this.flyingBirds.add(bird);
 
     const progress = { t: 0 };
     const point = new Phaser.Math.Vector2();
-    this.tweens.add({
+    const flightTween = this.tweens.add({
       targets: progress,
       t: 1,
       duration: Phaser.Math.Between(6800, 9200),
@@ -668,6 +671,7 @@ class GameScene extends Phaser.Scene {
       },
       onComplete: () => bird.destroy(),
     });
+    bird.setData('flightTween', flightTween);
   }
 
   private createChick(x: number, index: number): Phaser.GameObjects.Sprite {
@@ -1132,7 +1136,6 @@ class GameScene extends Phaser.Scene {
     const x = item.x;
     const y = item.y;
     item.disableBody(true, true);
-    this.sound.play('litter-collect', { volume: 0.42 });
     this.score += 100;
     this.litterCollected += 1;
     this.updateHud();
@@ -1148,6 +1151,7 @@ class GameScene extends Phaser.Scene {
     const bird = birdObject as Phaser.Physics.Arcade.Sprite;
     if (bird.getData('claimed') as boolean) return;
     bird.setData('claimed', true);
+    this.sound.play('bird-collect', { volume: 0.42 });
     this.score += 50;
     this.updateHud();
     const chicks = (bird.getData('chicks') as Phaser.GameObjects.Sprite[] | undefined) ?? [];
@@ -1176,6 +1180,32 @@ class GameScene extends Phaser.Scene {
       scaleX: bird.scaleX * 1.12,
       scaleY: bird.scaleY * 1.12,
       duration: 360,
+      ease: 'Cubic.out',
+      onComplete: () => bird.destroy(),
+    });
+  }
+
+  private touchFlyingBird(
+    _playerObject: ArcadeCollisionObject,
+    birdObject: ArcadeCollisionObject,
+  ): void {
+    const bird = birdObject as Phaser.Physics.Arcade.Sprite;
+    if (!bird.active || bird.getData('claimed')) return;
+    bird.setData('claimed', true);
+    (bird.getData('flightTween') as Phaser.Tweens.Tween | undefined)?.stop();
+    bird.stop().disableBody(false, false);
+    this.sound.play('bird-collect', { volume: 0.42 });
+    this.score += 75;
+    this.updateHud();
+    this.popScore(bird.x, bird.y - 30, '+75 ʻiʻiwi!');
+    this.sparkle(bird.x, bird.y);
+    this.tweens.add({
+      targets: bird,
+      y: bird.y - 35,
+      alpha: 0,
+      scaleX: bird.scaleX * 1.12,
+      scaleY: bird.scaleY * 1.12,
+      duration: 320,
       ease: 'Cubic.out',
       onComplete: () => bird.destroy(),
     });
